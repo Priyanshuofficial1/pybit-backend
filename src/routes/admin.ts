@@ -1,0 +1,199 @@
+import type { FastifyInstance } from 'fastify';
+import { EnquiryStatus, ProjectStatus, Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma.js';
+
+const pagination = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20)
+});
+const idParams = z.object({ id: z.string().min(1).max(64) });
+const enquiryUpdate = z.object({ status: z.nativeEnum(EnquiryStatus) });
+const clientInput = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().max(254),
+  company: z.string().trim().max(120).nullable().optional(),
+  phone: z.string().trim().max(40).nullable().optional(),
+  notes: z.string().trim().max(5000).nullable().optional()
+});
+const projectInput = z.object({
+  name: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(5000).nullable().optional(),
+  status: z.nativeEnum(ProjectStatus).optional(),
+  budget: z.coerce.number().finite().min(0).max(9999999999.99).nullable().optional(),
+  startDate: z.coerce.date().nullable().optional(),
+  dueDate: z.coerce.date().nullable().optional(),
+  clientId: z.string().min(1).max(64)
+});
+
+function pageMeta(total: number, page: number, limit: number) {
+  return { page, limit, total, pages: Math.ceil(total / limit) };
+}
+
+export async function adminRoutes(app: FastifyInstance) {
+  app.addHook('preHandler', app.authenticate);
+
+  app.get('/overview', async () => {
+    const [totalEnquiries, newEnquiries, totalClients, totalProjects, activeProjects, recentEnquiries] = await Promise.all([
+      prisma.enquiry.count(),
+      prisma.enquiry.count({ where: { status: EnquiryStatus.NEW } }),
+      prisma.client.count(),
+      prisma.project.count(),
+      prisma.project.count({ where: { status: { in: [ProjectStatus.PLANNING, ProjectStatus.IN_PROGRESS, ProjectStatus.REVIEW] } } }),
+      prisma.enquiry.findMany({ orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, name: true, email: true, service: true, status: true, createdAt: true } })
+    ]);
+    return { stats: { totalEnquiries, newEnquiries, totalClients, totalProjects, activeProjects }, recentEnquiries };
+  });
+
+  app.get('/enquiries', async (request, reply) => {
+    const query = pagination.extend({ status: z.nativeEnum(EnquiryStatus).optional() }).safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: 'Invalid query parameters' });
+    const { page, limit, status } = query.data;
+    const where = status ? { status } : {};
+    const [items, total] = await Promise.all([
+      prisma.enquiry.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit }),
+      prisma.enquiry.count({ where })
+    ]);
+    return { items, pagination: pageMeta(total, page, limit) };
+  });
+
+  app.patch('/enquiries/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    const body = enquiryUpdate.safeParse(request.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: 'Invalid enquiry update' });
+    try {
+      return await prisma.enquiry.update({ where: { id: params.data.id }, data: body.data });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Enquiry not found' });
+      throw error;
+    }
+  });
+
+  app.delete('/enquiries/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'Invalid enquiry ID' });
+    try {
+      await prisma.enquiry.delete({ where: { id: params.data.id } });
+      return reply.code(204).send();
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Enquiry not found' });
+      throw error;
+    }
+  });
+
+  app.get('/clients', async (request, reply) => {
+    const query = pagination.safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: 'Invalid query parameters' });
+    const { page, limit } = query.data;
+    const [items, total] = await Promise.all([
+      prisma.client.findMany({ orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit, include: { _count: { select: { projects: true } } } }),
+      prisma.client.count()
+    ]);
+    return { items, pagination: pageMeta(total, page, limit) };
+  });
+
+  app.post('/clients', async (request, reply) => {
+    const body = clientInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'Invalid client details', details: body.error.flatten().fieldErrors });
+    try {
+      const client = await prisma.client.create({ data: { ...body.data, email: body.data.email.toLowerCase() } });
+      return reply.code(201).send(client);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return reply.code(409).send({ error: 'A client with this email already exists' });
+      throw error;
+    }
+  });
+
+  app.get('/clients/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'Invalid client ID' });
+    const client = await prisma.client.findUnique({ where: { id: params.data.id }, include: { projects: { orderBy: { createdAt: 'desc' } } } });
+    if (!client) return reply.code(404).send({ error: 'Client not found' });
+    return client;
+  });
+
+  app.patch('/clients/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    const body = clientInput.partial().safeParse(request.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: 'Invalid client update' });
+    try {
+      return await prisma.client.update({ where: { id: params.data.id }, data: { ...body.data, ...(body.data.email ? { email: body.data.email.toLowerCase() } : {}) } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Client not found' });
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return reply.code(409).send({ error: 'A client with this email already exists' });
+      throw error;
+    }
+  });
+
+  app.delete('/clients/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'Invalid client ID' });
+    try {
+      await prisma.client.delete({ where: { id: params.data.id } });
+      return reply.code(204).send();
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Client not found' });
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return reply.code(409).send({ error: 'Client has projects; reassign or delete them first' });
+      throw error;
+    }
+  });
+
+  app.get('/projects', async (request, reply) => {
+    const query = pagination.extend({ status: z.nativeEnum(ProjectStatus).optional(), clientId: z.string().optional() }).safeParse(request.query);
+    if (!query.success) return reply.code(400).send({ error: 'Invalid query parameters' });
+    const { page, limit, status, clientId } = query.data;
+    const where: Prisma.ProjectWhereInput = { ...(status ? { status } : {}), ...(clientId ? { clientId } : {}) };
+    const [items, total] = await Promise.all([
+      prisma.project.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit, include: { client: { select: { id: true, name: true, email: true, company: true } } } }),
+      prisma.project.count({ where })
+    ]);
+    return { items, pagination: pageMeta(total, page, limit) };
+  });
+
+  app.post('/projects', async (request, reply) => {
+    const body = projectInput.safeParse(request.body);
+    if (!body.success) return reply.code(400).send({ error: 'Invalid project details', details: body.error.flatten().fieldErrors });
+    const { budget, ...data } = body.data;
+    try {
+      const project = await prisma.project.create({ data: { ...data, ...(budget !== undefined ? { budget: budget === null ? null : new Prisma.Decimal(budget) } : {}) }, include: { client: { select: { id: true, name: true, email: true } } } });
+      return reply.code(201).send(project);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return reply.code(400).send({ error: 'Client does not exist' });
+      throw error;
+    }
+  });
+
+  app.get('/projects/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'Invalid project ID' });
+    const project = await prisma.project.findUnique({ where: { id: params.data.id }, include: { client: true } });
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+    return project;
+  });
+
+  app.patch('/projects/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    const body = projectInput.partial().safeParse(request.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: 'Invalid project update' });
+    const { budget, ...data } = body.data;
+    try {
+      return await prisma.project.update({ where: { id: params.data.id }, data: { ...data, ...(budget !== undefined ? { budget: budget === null ? null : new Prisma.Decimal(budget) } : {}) }, include: { client: { select: { id: true, name: true, email: true } } } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Project not found' });
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return reply.code(400).send({ error: 'Client does not exist' });
+      throw error;
+    }
+  });
+
+  app.delete('/projects/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'Invalid project ID' });
+    try {
+      await prisma.project.delete({ where: { id: params.data.id } });
+      return reply.code(204).send();
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Project not found' });
+      throw error;
+    }
+  });
+}

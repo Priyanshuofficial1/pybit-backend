@@ -6,6 +6,9 @@ const envSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   DATABASE_URL: z.string().optional(),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
+  ADMIN_EMAIL: z.string().email().optional(),
+  ADMIN_PASSWORD: z.string().min(12).optional(),
   RESEND_API_KEY: z.string().optional(),
   CONTACT_NOTIFICATION_EMAIL: z.string().email().optional()
 });
@@ -13,6 +16,11 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 if (!parsed.success) {
   console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+if (parsed.success && parsed.data.NODE_ENV !== 'test' && !parsed.data.JWT_SECRET) {
+  console.error('JWT_SECRET is required and must contain at least 32 characters.');
   process.exit(1);
 }
 

@@ -36,6 +36,19 @@ describe('Pybit API foundation', () => {
     expect(response.json()).toMatchObject({ message: 'Enquiry received' });
   });
 
+  it('protects admin resources from unauthenticated requests', async () => {
+    const app = await appPromise;
+    const response = await app.inject({ method: 'GET', url: '/api/v1/admin/overview' });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ error: 'Unauthorized' });
+  });
+
+  it('validates admin login payloads', async () => {
+    const app = await appPromise;
+    const response = await app.inject({ method: 'POST', url: '/api/v1/admin/auth/login', payload: { email: 'bad', password: '' } });
+    expect(response.statusCode).toBe(400);
+  });
+
   it('returns 404 for unknown routes', async () => {
     const app = await appPromise;
     const response = await app.inject({ method: 'GET', url: '/missing' });
