@@ -56,6 +56,10 @@ Allowed `service` values: `web-development`, `app-development`, `software-develo
 8. The initial schema and admin-user migration are already applied to the Pybit Supabase project. Verify with `npx prisma migrate status`. Do **not** run `db push` or replay applied SQL migrations.
 9. Run `npm run dev`.
 
+## Admin dashboard
+
+The React + TypeScript admin interface lives in `admin-dashboard/`. Start the API with `npm run dev` from the repository root, then run `npm install && npm run dev` inside `admin-dashboard/`. Open `http://localhost:5173`. Vite proxies API requests to `http://localhost:4000`. See `admin-dashboard/README.md` for production deployment notes.
+
 ## Commands
 
 - `npm run dev` — development server
