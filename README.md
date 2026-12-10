@@ -6,7 +6,7 @@ Standalone API foundation for Pybit's client enquiry and service-delivery workfl
 
 - Node.js 20+ / TypeScript
 - Fastify REST API
-- PostgreSQL (free-tier hosted database can be connected later)
+- PostgreSQL on Supabase (free tier)
 - Prisma ORM
 - Zod request validation
 - Helmet, CORS allowlist, and rate limiting
@@ -37,9 +37,10 @@ Allowed `service` values: `web-development`, `app-development`, `software-develo
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env` and configure values.
-4. Set `DATABASE_URL` to a PostgreSQL connection string.
-5. Run `npm run db:generate` and `npm run db:push` (or use migrations for a production workflow).
-6. Run `npm run dev`.
+4. In the Supabase Dashboard, open **Connect** and copy the **Session Pooler** connection string. Set both `DATABASE_URL` and `DIRECT_URL` in `.env` to that server-side connection string. Never paste credentials into chat or commit `.env`.
+5. Generate the Prisma client with `npm run db:generate`.
+6. The initial schema is already applied to the Pybit Supabase project. On the first configured machine, register that existing migration with `npx prisma migrate resolve --applied 20261210193000_init`, then verify with `npx prisma migrate status`. Do **not** run `db push` or replay the SQL migration.
+7. Run `npm run dev`.
 
 ## Commands
 
@@ -47,6 +48,7 @@ Allowed `service` values: `web-development`, `app-development`, `software-develo
 - `npm run build` — TypeScript build
 - `npm test` — tests
 - `npm run db:validate` — validate Prisma schema
+- `npx prisma migrate status` — inspect migration history
 - `npm run db:studio` — Prisma Studio
 
 ## Data model
@@ -59,7 +61,7 @@ Allowed `service` values: `web-development`, `app-development`, `software-develo
 
 - Never commit `.env` or credentials.
 - Set `CORS_ORIGIN` to the exact website origin(s) before deployment.
-- Use a managed PostgreSQL TLS connection string.
+- Use the Supabase Session Pooler with TLS for the persistent API service. `DIRECT_URL` is used by Prisma CLI migration operations.
 - Admin authentication and protected management endpoints are intentionally a later phase; no public CRUD access to clients/projects is exposed.
 - Email notifications are intentionally deferred until the database and recipient address are configured.
 - Free hosting/database plans have quotas, sleep/compute limits, and terms that can change. This project does not create paid resources or external accounts.

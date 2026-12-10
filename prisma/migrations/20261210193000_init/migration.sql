@@ -67,3 +67,8 @@ CREATE INDEX "Project_clientId_idx" ON "Project"("clientId");
 -- AddForeignKey
 ALTER TABLE "Project" ADD CONSTRAINT "Project_clientId_fkey" FOREIGN KEY ("clientId") REFERENCES "Client"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
+
+-- Keep all tables private by default; the API accesses them server-side.
+ALTER TABLE "Enquiry" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Client" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Project" ENABLE ROW LEVEL SECURITY;
