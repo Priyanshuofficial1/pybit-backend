@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { z } from 'zod';
 
 const envSchema = z.object({
@@ -7,10 +8,10 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   DATABASE_URL: z.string().optional(),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
-  ADMIN_EMAIL: z.string().email().optional(),
+  ADMIN_EMAIL: z.preprocess((value) => value === '' ? undefined : value, z.string().email().optional()),
   ADMIN_PASSWORD: z.string().min(12).optional(),
   RESEND_API_KEY: z.string().optional(),
-  CONTACT_NOTIFICATION_EMAIL: z.string().email().optional()
+  CONTACT_NOTIFICATION_EMAIL: z.preprocess((value) => value === '' ? undefined : value, z.string().email().optional())
 });
 
 const parsed = envSchema.safeParse(process.env);
