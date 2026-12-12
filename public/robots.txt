@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /client-portal.html
-Sitemap: https://pybit-two.vercel.app/sitemap.xml
+Disallow: /admin/
+Sitemap: https://pybit.online/sitemap.xml
