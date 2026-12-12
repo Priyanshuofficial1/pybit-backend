@@ -76,6 +76,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const details = enquiry.message.replace(/^New project request: [^\n]+\n\n?/, '');
     try {
       const result = await prisma.$transaction(async (tx) => {
+        const claim = await tx.enquiry.updateMany({ where: { id: enquiry.id, status: EnquiryStatus.QUALIFIED }, data: { status: EnquiryStatus.CONVERTED } });
+        if (claim.count !== 1) throw new Error('ENQUIRY_ALREADY_CONVERTED');
         let client = enquiry.clientId ? await tx.client.findUnique({ where: { id: enquiry.clientId } }) : null;
         if (!client) client = await tx.client.upsert({ where: { email: enquiry.email.toLowerCase() }, update: { name: enquiry.name, company: enquiry.company, archivedAt: null }, create: { name: enquiry.name, email: enquiry.email.toLowerCase(), company: enquiry.company } });
         else if (client.archivedAt) client = await tx.client.update({ where: { id: client.id }, data: { archivedAt: null } });
@@ -83,7 +85,7 @@ export async function adminRoutes(app: FastifyInstance) {
           data: { name: projectName, description: details, status: ProjectStatus.PLANNING, clientId: client.id, ...(body.data.budget !== undefined && body.data.budget !== null ? { budget: new Prisma.Decimal(body.data.budget) } : {}), ...(body.data.dueDate ? { dueDate: body.data.dueDate } : {}) },
           include: { client: { select: { id: true, name: true, email: true } } }
         });
-        await tx.enquiry.update({ where: { id: enquiry.id }, data: { status: EnquiryStatus.CONVERTED, clientId: client.id } });
+        await tx.enquiry.update({ where: { id: enquiry.id }, data: { clientId: client.id } });
         return { project, client };
       });
       let emailNotification: 'sent' | 'not_configured' | 'failed' = 'not_configured';
@@ -91,6 +93,7 @@ export async function adminRoutes(app: FastifyInstance) {
       catch (emailError) { emailNotification = 'failed'; request.log.error({ err: emailError, enquiryId: enquiry.id }, 'Project activated but client notification email failed'); }
       return reply.code(201).send({ message: 'Project activated and linked to the client workspace.', emailNotification, project: result.project, client: { id: result.client.id, name: result.client.name, email: result.client.email } });
     } catch (error) {
+      if (error instanceof Error && error.message === 'ENQUIRY_ALREADY_CONVERTED') return reply.code(409).send({ error: 'This request has already been activated.' });
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return reply.code(409).send({ error: 'This request may already have been converted into a project.' });
       throw error;
     }
