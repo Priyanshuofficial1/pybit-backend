@@ -1,4 +1,4 @@
-import { buildApp } from '../../dist/app.js';
+import { buildApp } from '../dist/app.js';
 
 let appPromise: ReturnType<typeof buildApp> | undefined;
 export const config = { api: { bodyParser: false } };
