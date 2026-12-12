@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { contactSchema } from '../schemas/contact.js';
+import { sendContactNotification } from '../lib/email.js';
 
 export async function contactRoutes(app: FastifyInstance) {
   app.post('/contact', async (request, reply) => {
@@ -27,6 +28,12 @@ export async function contactRoutes(app: FastifyInstance) {
         },
         select: { id: true, createdAt: true }
       });
+      // Persist the enquiry first; email notification failures must not lose it.
+      try {
+        await sendContactNotification(parsed.data);
+      } catch (notificationError) {
+        request.log.error({ err: notificationError, enquiryId: enquiry.id }, 'Enquiry saved but email notification failed');
+      }
       return reply.code(201).send({
         message: 'Thanks for contacting Pybit. We have received your enquiry.',
         enquiryId: enquiry.id,

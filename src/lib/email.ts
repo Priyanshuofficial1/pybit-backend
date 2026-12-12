@@ -22,6 +22,28 @@ export async function sendVerificationEmail(to: string, name: string, token: str
   }
 }
 
+export async function sendContactNotification(input: { name: string; email: string; company?: string | null; service: string; message: string }) {
+  if (!env.RESEND_API_KEY || !env.CONTACT_NOTIFICATION_EMAIL) return;
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from: env.RESEND_FROM_EMAIL,
+      to: [env.CONTACT_NOTIFICATION_EMAIL],
+      reply_to: input.email,
+      subject: `New Pybit enquiry — ${input.service}`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#171323"><h1>New project enquiry</h1><p><b>Name:</b> ${escapeHtml(input.name)}</p><p><b>Email:</b> ${escapeHtml(input.email)}</p><p><b>Company:</b> ${escapeHtml(input.company || 'Not provided')}</p><p><b>Service:</b> ${escapeHtml(input.service)}</p><h2>Project details</h2><p style="white-space:pre-wrap">${escapeHtml(input.message)}</p></div>`
+    })
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => 'Unknown email provider error');
+    throw new Error(`Email provider rejected the notification (${response.status}): ${detail.slice(0, 300)}`);
+  }
+}
+
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
