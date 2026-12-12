@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "prisma generate && tsc -p tsconfig.json && npm ci --prefix admin-dashboard && npm run build --prefix admin-dashboard && rm -rf public/admin && mkdir -p public/admin && cp -R admin-dashboard/dist/. public/admin/",
+    "build": "prisma generate && tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -15,7 +15,8 @@
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
-    "admin:create": "tsx scripts/create-admin.ts"
+    "admin:create": "tsx scripts/create-admin.ts",
+    "build:admin": "npm ci --prefix admin-dashboard --include=dev && npm run build --prefix admin-dashboard && mkdir -p public/admin && cp -R admin-dashboard/dist/. public/admin/"
   },
   "engines": {
     "node": ">=22 <23"
