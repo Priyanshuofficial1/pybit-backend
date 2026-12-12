@@ -47,3 +47,23 @@ export async function sendContactNotification(input: { name: string; email: stri
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
+
+export async function sendProjectActivatedEmail(input: { to: string; name: string; projectName: string }): Promise<boolean> {
+  if (!env.RESEND_API_KEY) return false;
+  const portalUrl = `${env.APP_URL.replace(/\/$/, '')}/client-portal.html`;
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      from: env.RESEND_FROM_EMAIL,
+      to: [input.to],
+      subject: `Your Pybit project is now active — ${input.projectName}`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#171323"><h1>Your project is moving forward.</h1><p>Hello ${escapeHtml(input.name)},</p><p>We've confirmed your engagement and activated <b>${escapeHtml(input.projectName)}</b> in your Pybit workspace.</p><p>You can sign in to view the project status and future updates.</p><p><a href="${portalUrl}">Open your Pybit client portal</a></p><p>— Pybit</p></div>`
+    })
+  });
+  if (!response.ok) {
+    const detail = await response.text().catch(() => 'Unknown email provider error');
+    throw new Error(`Email provider rejected the project update (${response.status}): ${detail.slice(0, 300)}`);
+  }
+  return true;
+}

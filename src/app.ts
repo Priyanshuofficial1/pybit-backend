@@ -10,6 +10,7 @@ import { adminAuthRoutes } from './routes/admin-auth.js';
 import { clientAuthRoutes } from './routes/client-auth.js';
 import { adminRoutes } from './routes/admin.js';
 import { paymentRoutes } from './routes/payments.js';
+import { prisma } from './lib/prisma.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -22,6 +23,10 @@ export async function buildApp() {
   app.decorate('authenticate', async function (request, reply) {
     try { await request.jwtVerify(); }
     catch { return reply.code(401).send({ error: 'Unauthorized' }); }
+    if (request.user.role === 'client') {
+      const client = await prisma.client.findUnique({ where: { id: request.user.sub }, select: { archivedAt: true } });
+      if (client?.archivedAt) return reply.code(401).send({ error: 'This client account is archived. Contact Pybit for assistance.' });
+    }
   });
   await app.register(cors, {
     origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),

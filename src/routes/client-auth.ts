@@ -24,7 +24,14 @@ const projectRequestSchema = z.object({
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export async function clientAuthRoutes(app: FastifyInstance) {
-  app.post('/projects/request', { preHandler: app.authenticate, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
+  const authenticateActiveClient = async (request: Parameters<typeof app.authenticate>[0], reply: Parameters<typeof app.authenticate>[1]) => {
+    await app.authenticate(request, reply);
+    if (reply.sent) return;
+    if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
+    const activeClient = await prisma.client.findUnique({ where: { id: request.user.sub }, select: { archivedAt: true } });
+    if (!activeClient || activeClient.archivedAt) return reply.code(401).send({ error: 'This client account is archived or unavailable. Contact Pybit for assistance.' });
+  };
+  app.post('/projects/request', { preHandler: authenticateActiveClient, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const parsed = projectRequestSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Add a project name, choose a service and provide at least 10 characters of project details.' });
@@ -50,6 +57,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
 
     const email = parsed.data.email.toLowerCase();
     const existingClient = await prisma.client.findUnique({ where: { email }, include: { auth: true } });
+    if (existingClient?.archivedAt) return reply.code(403).send({ error: 'This client record is archived. Please contact Pybit for assistance.' });
     if (existingClient?.auth) return reply.code(409).send({ error: 'An account already exists for this email. Please sign in or contact support.' });
 
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
@@ -84,14 +92,14 @@ export async function clientAuthRoutes(app: FastifyInstance) {
     if (!parsed.success) return reply.code(400).send({ error: 'Invalid email or password.' });
     const email = parsed.data.email.toLowerCase();
     const client = await prisma.client.findUnique({ where: { email }, include: { auth: true } });
-    const valid = client?.auth ? await bcrypt.compare(parsed.data.password, client.auth.passwordHash) : false;
+    const valid = client?.auth && !client.archivedAt ? await bcrypt.compare(parsed.data.password, client.auth.passwordHash) : false;
     if (!client?.auth || !valid) return reply.code(401).send({ error: 'Invalid email or password.' });
     if (!client.auth.verifiedAt) return reply.code(403).send({ error: 'Please verify your email before signing in.' });
     const token = app.jwt.sign({ sub: client.id, email: client.email, role: 'client' });
     return { token, tokenType: 'Bearer', expiresIn: 900, client: { id: client.id, name: client.name, email: client.email } };
   });
 
-  app.patch('/profile', { preHandler: app.authenticate, config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (request, reply) => {
+  app.patch('/profile', { preHandler: authenticateActiveClient, config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (request, reply) => {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const parsed = profileSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Check your name, company and phone details.' });
@@ -100,7 +108,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
     return { message: 'Your profile has been updated.', client };
   });
 
-  app.put('/password', { preHandler: app.authenticate, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
+  app.put('/password', { preHandler: authenticateActiveClient, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const parsed = passwordChangeSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Your new password must be at least 12 characters.' });
@@ -110,14 +118,14 @@ export async function clientAuthRoutes(app: FastifyInstance) {
     return { message: 'Your password has been changed successfully.' };
   });
 
-  app.get('/me', { preHandler: app.authenticate }, async (request, reply) => {
+  app.get('/me', { preHandler: authenticateActiveClient }, async (request, reply) => {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const client = await prisma.client.findUnique({ where: { id: request.user.sub }, select: { id: true, name: true, email: true, company: true, phone: true, createdAt: true } });
     if (!client) return reply.code(404).send({ error: 'Client account not found.' });
     return { client };
   });
 
-  app.get('/projects', { preHandler: app.authenticate }, async (request, reply) => {
+  app.get('/projects', { preHandler: authenticateActiveClient }, async (request, reply) => {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const projects = await prisma.project.findMany({
       where: { clientId: request.user.sub },
@@ -125,5 +133,18 @@ export async function clientAuthRoutes(app: FastifyInstance) {
       orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }]
     });
     return { projects };
+  });
+
+  app.get('/requests', { preHandler: authenticateActiveClient }, async (request, reply) => {
+    if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
+    const requests = await prisma.enquiry.findMany({
+      where: { clientId: request.user.sub },
+      select: { id: true, service: true, message: true, status: true, createdAt: true, updatedAt: true },
+      orderBy: [{ createdAt: 'desc' }]
+    });
+    return { requests: requests.map((item) => {
+      const match = item.message.match(/^New project request: ([^\n]+)/);
+      return { ...item, projectName: match?.[1] ?? 'Project request', details: item.message.replace(/^New project request: [^\n]+\n\n?/, '') };
+    }) };
   });
 }

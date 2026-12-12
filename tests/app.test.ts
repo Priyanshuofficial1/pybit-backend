@@ -76,6 +76,18 @@ describe('Pybit API foundation', () => {
     expect(response.statusCode).toBe(403);
   });
 
+  it('protects client request history from unauthenticated requests', async () => {
+    const app = await appPromise;
+    const response = await app.inject({ method: 'GET', url: '/api/v1/client/auth/requests' });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('protects project activation from unauthenticated requests', async () => {
+    const app = await appPromise;
+    const response = await app.inject({ method: 'POST', url: '/api/v1/admin/enquiries/test-enquiry/activate', payload: {} });
+    expect(response.statusCode).toBe(401);
+  });
+
   it('protects client project requests from unauthenticated requests', async () => {
     const app = await appPromise;
     const response = await app.inject({

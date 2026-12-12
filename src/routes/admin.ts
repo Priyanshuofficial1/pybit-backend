@@ -2,13 +2,14 @@ import type { FastifyInstance } from 'fastify';
 import { EnquiryStatus, ProjectStatus, Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { sendProjectActivatedEmail } from '../lib/email.js';
 
 const pagination = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20)
 });
 const idParams = z.object({ id: z.string().min(1).max(64) });
-const enquiryUpdate = z.object({ status: z.nativeEnum(EnquiryStatus) });
+const enquiryUpdate = z.object({ status: z.enum([EnquiryStatus.NEW, EnquiryStatus.CONTACTED, EnquiryStatus.QUALIFIED, EnquiryStatus.CLOSED, EnquiryStatus.SPAM]) });
 const clientInput = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(254),
@@ -38,15 +39,16 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   app.get('/overview', async () => {
-    const [totalEnquiries, newEnquiries, totalClients, totalProjects, activeProjects, recentEnquiries] = await Promise.all([
+    const [totalEnquiries, newEnquiries, openEnquiries, totalClients, totalProjects, activeProjects, recentEnquiries] = await Promise.all([
       prisma.enquiry.count(),
       prisma.enquiry.count({ where: { status: EnquiryStatus.NEW } }),
-      prisma.client.count(),
+      prisma.enquiry.count({ where: { status: { in: [EnquiryStatus.NEW, EnquiryStatus.CONTACTED, EnquiryStatus.QUALIFIED] } } }),
+      prisma.client.count({ where: { archivedAt: null } }),
       prisma.project.count(),
       prisma.project.count({ where: { status: { in: [ProjectStatus.PLANNING, ProjectStatus.IN_PROGRESS, ProjectStatus.REVIEW] } } }),
       prisma.enquiry.findMany({ orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, name: true, email: true, service: true, status: true, createdAt: true } })
     ]);
-    return { stats: { totalEnquiries, newEnquiries, totalClients, totalProjects, activeProjects }, recentEnquiries };
+    return { stats: { totalEnquiries, newEnquiries, openEnquiries, totalClients, totalProjects, activeProjects }, recentEnquiries };
   });
 
   app.get('/enquiries', async (request, reply) => {
@@ -59,6 +61,39 @@ export async function adminRoutes(app: FastifyInstance) {
       prisma.enquiry.count({ where })
     ]);
     return { items, pagination: pageMeta(total, page, limit) };
+  });
+
+  app.post('/enquiries/:id/activate', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'Invalid enquiry ID' });
+    const body = z.object({ projectName: z.string().trim().min(2).max(160).optional(), budget: z.coerce.number().finite().min(0).max(9999999999.99).nullable().optional(), dueDate: z.coerce.date().nullable().optional() }).safeParse(request.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: 'Invalid project activation details' });
+    const enquiry = await prisma.enquiry.findUnique({ where: { id: params.data.id } });
+    if (!enquiry) return reply.code(404).send({ error: 'Enquiry not found' });
+    if (enquiry.status !== EnquiryStatus.QUALIFIED) return reply.code(409).send({ error: 'Approve this request first by setting its status to Qualified.' });
+    const nameMatch = enquiry.message.match(/^New project request: ([^\n]+)/);
+    const projectName = body.data.projectName ?? nameMatch?.[1] ?? `${enquiry.service} project`;
+    const details = enquiry.message.replace(/^New project request: [^\n]+\n\n?/, '');
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        let client = enquiry.clientId ? await tx.client.findUnique({ where: { id: enquiry.clientId } }) : null;
+        if (!client) client = await tx.client.upsert({ where: { email: enquiry.email.toLowerCase() }, update: { name: enquiry.name, company: enquiry.company, archivedAt: null }, create: { name: enquiry.name, email: enquiry.email.toLowerCase(), company: enquiry.company } });
+        else if (client.archivedAt) client = await tx.client.update({ where: { id: client.id }, data: { archivedAt: null } });
+        const project = await tx.project.create({
+          data: { name: projectName, description: details, status: ProjectStatus.PLANNING, clientId: client.id, ...(body.data.budget !== undefined && body.data.budget !== null ? { budget: new Prisma.Decimal(body.data.budget) } : {}), ...(body.data.dueDate ? { dueDate: body.data.dueDate } : {}) },
+          include: { client: { select: { id: true, name: true, email: true } } }
+        });
+        await tx.enquiry.update({ where: { id: enquiry.id }, data: { status: EnquiryStatus.CONVERTED, clientId: client.id } });
+        return { project, client };
+      });
+      let emailNotification: 'sent' | 'not_configured' | 'failed' = 'not_configured';
+      try { emailNotification = await sendProjectActivatedEmail({ to: result.client.email, name: result.client.name, projectName: result.project.name }) ? 'sent' : 'not_configured'; }
+      catch (emailError) { emailNotification = 'failed'; request.log.error({ err: emailError, enquiryId: enquiry.id }, 'Project activated but client notification email failed'); }
+      return reply.code(201).send({ message: 'Project activated and linked to the client workspace.', emailNotification, project: result.project, client: { id: result.client.id, name: result.client.name, email: result.client.email } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return reply.code(409).send({ error: 'This request may already have been converted into a project.' });
+      throw error;
+    }
   });
 
   app.patch('/enquiries/:id', async (request, reply) => {
@@ -86,12 +121,13 @@ export async function adminRoutes(app: FastifyInstance) {
   });
 
   app.get('/clients', async (request, reply) => {
-    const query = pagination.safeParse(request.query);
+    const query = pagination.extend({ archived: z.enum(['true', 'false']).default('false').transform(value => value === 'true') }).safeParse(request.query);
     if (!query.success) return reply.code(400).send({ error: 'Invalid query parameters' });
-    const { page, limit } = query.data;
+    const { page, limit, archived } = query.data;
+    const where = archived ? { archivedAt: { not: null } } : { archivedAt: null };
     const [items, total] = await Promise.all([
-      prisma.client.findMany({ orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit, include: { _count: { select: { projects: true } } } }),
-      prisma.client.count()
+      prisma.client.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit, include: { _count: { select: { projects: true } } } }),
+      prisma.client.count({ where })
     ]);
     return { items, pagination: pageMeta(total, page, limit) };
   });
@@ -133,11 +169,21 @@ export async function adminRoutes(app: FastifyInstance) {
     const params = idParams.safeParse(request.params);
     if (!params.success) return reply.code(400).send({ error: 'Invalid client ID' });
     try {
-      await prisma.client.delete({ where: { id: params.data.id } });
+      await prisma.client.update({ where: { id: params.data.id }, data: { archivedAt: new Date() } });
       return reply.code(204).send();
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Client not found' });
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return reply.code(409).send({ error: 'Client has projects; reassign or delete them first' });
+      throw error;
+    }
+  });
+
+  app.post('/clients/:id/restore', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'Invalid client ID' });
+    try {
+      return await prisma.client.update({ where: { id: params.data.id }, data: { archivedAt: null } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Client not found' });
       throw error;
     }
   });

@@ -28,7 +28,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 export type Enquiry = { id: string; name: string; email: string; company?: string | null; service: string; message: string; status: string; createdAt: string }
-export type Client = { id: string; name: string; email: string; company?: string | null; phone?: string | null; notes?: string | null; createdAt: string; _count?: { projects: number } }
+export type Client = { id: string; name: string; email: string; company?: string | null; phone?: string | null; notes?: string | null; createdAt: string; archivedAt?: string | null; _count?: { projects: number } }
 export type Project = { id: string; name: string; description?: string | null; status: string; budget?: string | number | null; startDate?: string | null; dueDate?: string | null; clientId: string; client?: { id: string; name: string; email?: string } }
-export type Overview = { stats: { totalEnquiries: number; newEnquiries: number; totalClients: number; totalProjects: number; activeProjects: number }; recentEnquiries: Enquiry[] }
+export type Overview = { stats: { totalEnquiries: number; openEnquiries: number; newEnquiries: number; totalClients: number; totalProjects: number; activeProjects: number }; recentEnquiries: Enquiry[] }
 export type Page<T> = { items: T[]; pagination: { page: number; limit: number; total: number; pages: number } }

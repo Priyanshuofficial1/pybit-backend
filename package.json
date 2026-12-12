@@ -16,7 +16,7 @@
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "admin:create": "tsx scripts/create-admin.ts",
-    "build:admin": "npm ci --prefix admin-dashboard --include=dev && npm run build --prefix admin-dashboard && mkdir -p public/admin && cp -R admin-dashboard/dist/. public/admin/"
+    "build:admin": "npm ci --prefix admin-dashboard --include=dev && npm run build --prefix admin-dashboard && rm -rf public/admin && mkdir -p public/admin && cp -R admin-dashboard/dist/. public/admin/"
   },
   "engines": {
     "node": ">=22 <23"
