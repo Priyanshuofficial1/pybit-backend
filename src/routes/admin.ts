@@ -260,10 +260,16 @@ export async function adminRoutes(app: FastifyInstance) {
     const params = idParams.safeParse(request.params);
     if (!params.success) return reply.code(400).send({ error: 'Invalid project ID' });
     try {
+      const project = await prisma.project.findUnique({ where: { id: params.data.id }, select: { id: true, invoices: { select: { id: true }, take: 1 } } });
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      if (project.invoices.length) return reply.code(409).send({ error: 'This project has billing records. To preserve invoices and payments, mark it Cancelled from Edit instead of permanently deleting it.' });
       await prisma.project.delete({ where: { id: params.data.id } });
-      return reply.code(204).send();
+      request.log.info({ projectId: params.data.id }, 'Project permanently deleted by admin');
+      return reply.code(200).send({ success: true, deletedId: params.data.id });
     } catch (error) {
+      request.log.error({ err: error, projectId: params.data.id }, 'Failed to delete project');
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Project not found' });
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return reply.code(409).send({ error: 'This project is linked to billing records and cannot be permanently deleted.' });
       throw error;
     }
   });
