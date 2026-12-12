@@ -31,7 +31,11 @@ function pageMeta(total: number, page: number, limit: number) {
 }
 
 export async function adminRoutes(app: FastifyInstance) {
-  app.addHook('preHandler', app.authenticate);
+  app.addHook('preHandler', async (request, reply) => {
+    await app.authenticate(request, reply);
+    if (reply.sent) return;
+    if (request.user.role !== 'admin') return reply.code(403).send({ error: 'Forbidden' });
+  });
 
   app.get('/overview', async () => {
     const [totalEnquiries, newEnquiries, totalClients, totalProjects, activeProjects, recentEnquiries] = await Promise.all([

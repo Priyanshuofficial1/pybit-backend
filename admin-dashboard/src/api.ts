@@ -1,4 +1,6 @@
-const BASE = '/api/v1'
+const localApi = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+const configuredApi = new URLSearchParams(window.location.search).get('api')
+const BASE = `${(configuredApi || (localApi ? 'http://localhost:4000' : '')).replace(/\/$/, '')}/api/v1`
 const TOKEN_KEY = 'pybit_admin_token'
 export const getToken = () => sessionStorage.getItem(TOKEN_KEY)
 export const setToken = (token: string | null) => token ? sessionStorage.setItem(TOKEN_KEY, token) : sessionStorage.removeItem(TOKEN_KEY)
