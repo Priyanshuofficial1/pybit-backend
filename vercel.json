@@ -3,6 +3,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/health", "destination": "/api/health" }
-  ]
+    {
+      "source": "/health",
+      "destination": "/api/health"
+    }
+  ],
+  "installCommand": "npm ci --include=dev"
 }
