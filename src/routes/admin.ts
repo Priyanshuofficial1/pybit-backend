@@ -115,12 +115,30 @@ export async function adminRoutes(app: FastifyInstance) {
     const params = idParams.safeParse(request.params);
     if (!params.success) return reply.code(400).send({ error: 'Invalid enquiry ID' });
     try {
-      await prisma.enquiry.delete({ where: { id: params.data.id } });
-      return reply.code(204).send();
+      const result = await prisma.enquiry.deleteMany({ where: { id: params.data.id } });
+      if (result.count === 0) return reply.code(404).send({ error: 'Enquiry not found or already deleted' });
+      request.log.info({ enquiryId: params.data.id }, 'Enquiry permanently deleted by admin');
+      return reply.code(200).send({ success: true, deletedId: params.data.id });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Enquiry not found' });
+      request.log.error({ err: error, enquiryId: params.data.id }, 'Failed to delete enquiry');
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return reply.code(409).send({ error: 'This enquiry is linked to another record and cannot be deleted yet.' });
       throw error;
     }
+  });
+
+  app.get('/history', async () => {
+    const [projects, closedEnquiries] = await Promise.all([
+      prisma.project.findMany({
+        where: { status: { in: [ProjectStatus.COMPLETED, ProjectStatus.CANCELLED] } },
+        orderBy: { updatedAt: 'desc' },
+        include: {
+          invoices: { orderBy: { createdAt: 'desc' }, include: { payments: { orderBy: { createdAt: 'desc' } } } },
+          client: { select: { id: true, name: true, email: true, company: true, phone: true, enquiries: { where: { status: EnquiryStatus.CLOSED }, orderBy: { createdAt: 'desc' } } } }
+        }
+      }),
+      prisma.enquiry.findMany({ where: { status: EnquiryStatus.CLOSED }, orderBy: { updatedAt: 'desc' }, take: 200 })
+    ]);
+    return { projects, closedEnquiries };
   });
 
   app.get('/clients', async (request, reply) => {
