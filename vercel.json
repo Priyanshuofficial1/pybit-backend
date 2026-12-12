@@ -4,6 +4,10 @@
   "outputDirectory": "public",
   "rewrites": [
     {
+      "source": "/api/v1/:path*",
+      "destination": "/api/v1?__pybit_path=:path*"
+    },
+    {
       "source": "/health",
       "destination": "/api/health"
     }

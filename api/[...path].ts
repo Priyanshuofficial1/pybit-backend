@@ -8,6 +8,16 @@ export default async function handler(req: any, res: any) {
     appPromise ??= buildApp();
     const app = await appPromise;
     await app.ready();
+    // Vercel's filesystem function route captures one path segment. The rewrite
+    // sends all /api/v1/* traffic here and carries the remaining route in a query.
+    const incoming = new URL(req.url || '/', 'http://localhost');
+    const forwardedPath = incoming.searchParams.get('__pybit_path');
+    if (forwardedPath !== null) {
+      incoming.searchParams.delete('__pybit_path');
+      const route = forwardedPath.replace(/^\/+/, '');
+      const query = incoming.searchParams.toString();
+      req.url = `/api/v1/${route}${query ? `?${query}` : ''}`;
+    }
     app.server.emit('request', req, res);
   } catch (error) {
     console.error('Pybit API function failed', error);

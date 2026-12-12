@@ -96,6 +96,7 @@ header{transition:transform .42s cubic-bezier(.22,.8,.25,1),opacity .3s,backgrou
 .form input,.form select,.form textarea{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;width:100%}
 .form input:focus,.form select:focus,.form textarea:focus{border-color:var(--purple);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--purple) 30%,transparent)}
 .form textarea{min-height:120px;resize:vertical}
+.hp{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
 .form button{border:0;cursor:pointer;font:inherit;font-weight:600;padding:16px}
 .okm{display:none;text-align:center}.okm h3{font-size:2rem;margin-bottom:10px}.okm p{margin:0}
 .form.sent .fields{display:none}.form.sent .okm{display:block}
@@ -442,10 +443,12 @@ footer a:last-child:hover{color:var(--purple)}
       <label>Your name<input name="n" required autocomplete="name"></label>
       <label>Email<input name="e" type="email" required autocomplete="email"></label>
       <label>Which service do you need?<select name="t"><option>Website or web application</option><option>Mobile app development</option><option>Custom software</option><option>Cybersecurity / website testing</option><option>Business automation</option><option>Graphic design / branding</option><option>Not sure yet</option></select></label>
-      <label>Project details<textarea name="m" required placeholder="What do you need, what should it do, and when do you need it?"></textarea></label>
+      <label>Project details<textarea name="m" required minlength="10" placeholder="What do you need, what should it do, and when do you need it?"></textarea></label>
+      <label class="hp" aria-hidden="true">Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label>
       <button class="btn" type="submit">Send project enquiry</button>
+      <p class="form-error-message" role="alert" style="display:none;color:#d14b68;margin-top:12px"></p>
     </div>
-    <div class="okm" role="status"><h3>Thank you.</h3><p>Your email app should open with your project enquiry ready to send. If it does not, email aabc@gmail.com.</p></div>
+    <div class="okm" role="status"><h3>Thank you.</h3><p>Your enquiry has been received. The Pybit team will get back to you soon.</p></div>
   </form>
 </div></section>
 </main>
@@ -507,7 +510,7 @@ footer a:last-child:hover{color:var(--purple)}
   var pointerQueued=false,lastPointer=null;
   hero.addEventListener('pointermove',function(e){if(e.pointerType==='touch')return;lastPointer=e;if(!pointerQueued){pointerQueued=true;requestAnimationFrame(function(){pointerQueued=false;if(!lastPointer)return;var r=hero.getBoundingClientRect();hero.style.setProperty('--mx',(lastPointer.clientX-r.left)+'px');hero.style.setProperty('--my',(lastPointer.clientY-r.top)+'px')})}},{passive:true});
   document.querySelectorAll('.svc div').forEach(function(d){d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-expanded','false');function t(){var o=d.classList.toggle('open');d.setAttribute('aria-expanded',o)}d.addEventListener('click',t);d.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}})});
-  document.getElementById('f').addEventListener('submit',function(e){e.preventDefault();var f=e.target,b='Name: '+f.n.value+'\nEmail: '+f.e.value+'\nProject type: '+f.t.value+'\n\n'+f.m.value;f.classList.add('sent');location.href='mailto:aabc@gmail.com?subject='+encodeURIComponent('New project enquiry: '+f.t.value)+'&body='+encodeURIComponent(b)});
+  document.getElementById('f').addEventListener('submit',async function(e){e.preventDefault();var f=e.currentTarget,btn=f.querySelector('button[type=submit]'),err=f.querySelector('.form-error-message');err.style.display='none';btn.disabled=true;btn.textContent='Sending…';var services={'Website or web application':'web-development','Mobile app development':'app-development','Custom software':'software-development','Cybersecurity / website testing':'cybersecurity','Business automation':'automation','Graphic design / branding':'graphic-design','Not sure yet':'other'};try{var response=await fetch('/api/v1/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:f.n.value,email:f.e.value,service:services[f.t.value]||'other',message:f.m.value,website:f.website.value})});var data=await response.json().catch(function(){return {}});if(!response.ok)throw new Error(data.error||'Could not send your enquiry. Please try again.');f.classList.add('sent')}catch(error){err.textContent=error.message||'Something went wrong. Please try again.';err.style.display='block'}finally{btn.disabled=false;btn.textContent='Send project enquiry'}});
 })();
 // Cinematic Pybit logo intro: let the 3.86s clip finish, then reveal the page.
 (function(){var wrap=document.getElementById('pybit-intro'),video=document.getElementById('pybit-intro-video');if(!wrap||!video)return;var finished=false;function closeIntro(){if(finished)return;finished=true;wrap.classList.add('done');setTimeout(function(){wrap.remove()},750)}video.addEventListener('ended',closeIntro,{once:true});video.addEventListener('error',closeIntro,{once:true});var fallback=setTimeout(closeIntro,5200);video.addEventListener('ended',function(){clearTimeout(fallback)},{once:true});if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)closeIntro();})();
