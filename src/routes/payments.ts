@@ -10,6 +10,7 @@ const invoiceInput = z.object({
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().max(3000).optional(),
   totalAmount: z.number().finite().positive().max(9999999999.99),
+  currency: z.enum(['INR', 'USD']).default('INR'),
   advanceAmount: z.number().finite().positive().optional(),
   developmentFee: z.number().finite().min(0).max(9999999999.99).optional(),
   domainCost: z.number().finite().min(0).max(9999999999.99).optional(),
@@ -62,6 +63,7 @@ export async function paymentRoutes(app: FastifyInstance) {
     const invoice = await prisma.invoice.create({ data: {
       invoiceNumber, title: parsed.data.title, description: parsed.data.description,
       totalAmount: new Prisma.Decimal(parsed.data.totalAmount),
+      currency: parsed.data.currency,
       advanceAmount: parsed.data.advanceAmount === undefined ? null : new Prisma.Decimal(parsed.data.advanceAmount),
       developmentFee: parsed.data.developmentFee === undefined ? null : new Prisma.Decimal(parsed.data.developmentFee),
       domainCost: parsed.data.domainCost === undefined ? null : new Prisma.Decimal(parsed.data.domainCost),
@@ -82,7 +84,7 @@ export async function paymentRoutes(app: FastifyInstance) {
       const amountPaid = paidPayments.reduce((sum, p) => sum + Number(p.amount), 0);
       const balance = Math.max(0, Number(invoice.totalAmount) - amountPaid);
       const canPayAdvance = invoice.status === InvoiceStatus.ISSUED && amountPaid === 0 && invoice.advanceAmount !== null && Number(invoice.advanceAmount) > 0;
-      return { ...invoice, amountPaid, balance, canPayAdvance, canPayFull: invoice.status === InvoiceStatus.ISSUED && balance > 0, paymentReady: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET) };
+      return { ...invoice, amountPaid, balance, canPayAdvance, canPayFull: invoice.status === InvoiceStatus.ISSUED && balance > 0, paymentReady: invoice.currency === 'INR' && Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET) };
     }) };
   });
 
@@ -95,6 +97,7 @@ export async function paymentRoutes(app: FastifyInstance) {
     const summary = await invoiceSummary(params.data.id);
     if (!summary || summary.invoice.clientId !== request.user.sub) return reply.code(404).send({ error: 'Invoice not found.' });
     if (summary.invoice.status !== InvoiceStatus.ISSUED || summary.outstanding <= 0) return reply.code(409).send({ error: 'This invoice has no outstanding balance.' });
+    if (summary.invoice.currency !== 'INR') return reply.code(400).send({ error: 'Online checkout is currently available only for INR invoices. Contact Pybit for international payment instructions.' });
     await prisma.invoicePayment.updateMany({ where: { invoiceId: summary.invoice.id, status: InvoicePaymentStatus.CREATED, createdAt: { lt: new Date(Date.now() - 15 * 60 * 1000) } }, data: { status: InvoicePaymentStatus.FAILED } });
     const pending = await prisma.invoicePayment.count({ where: { invoiceId: summary.invoice.id, status: InvoicePaymentStatus.CREATED, createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) } } });
     if (pending > 0) return reply.code(409).send({ error: 'A payment attempt is already in progress for this invoice. Refresh the page before trying again.' });
