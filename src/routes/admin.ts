@@ -83,7 +83,7 @@ export async function adminRoutes(app: FastifyInstance) {
         else if (client.archivedAt) client = await tx.client.update({ where: { id: client.id }, data: { archivedAt: null } });
         const project = await tx.project.create({
           data: { name: projectName, description: details, status: ProjectStatus.PLANNING, clientId: client.id, ...(body.data.budget !== undefined && body.data.budget !== null ? { budget: new Prisma.Decimal(body.data.budget) } : {}), ...(body.data.dueDate ? { dueDate: body.data.dueDate } : {}) },
-          include: { client: { select: { id: true, name: true, email: true } } }
+          include: { client: { select: { id: true, name: true, email: true } }, cancellationRequests: { orderBy: { createdAt: 'desc' }, take: 1 } }
         });
         await tx.enquiry.update({ where: { id: enquiry.id }, data: { clientId: client.id } });
         return { project, client };
@@ -215,7 +215,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { page, limit, status, clientId } = query.data;
     const where: Prisma.ProjectWhereInput = { ...(status ? { status } : {}), ...(clientId ? { clientId } : {}) };
     const [items, total] = await Promise.all([
-      prisma.project.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit, include: { client: { select: { id: true, name: true, email: true, company: true } } } }),
+      prisma.project.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit, include: { client: { select: { id: true, name: true, email: true, company: true } }, cancellationRequests: { orderBy: { createdAt: 'desc' }, take: 1 } } }),
       prisma.project.count({ where })
     ]);
     return { items, pagination: pageMeta(total, page, limit) };
@@ -226,7 +226,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!body.success) return reply.code(400).send({ error: 'Invalid project details', details: body.error.flatten().fieldErrors });
     const { budget, ...data } = body.data;
     try {
-      const project = await prisma.project.create({ data: { ...data, ...(budget !== undefined ? { budget: budget === null ? null : new Prisma.Decimal(budget) } : {}) }, include: { client: { select: { id: true, name: true, email: true } } } });
+      const project = await prisma.project.create({ data: { ...data, ...(budget !== undefined ? { budget: budget === null ? null : new Prisma.Decimal(budget) } : {}) }, include: { client: { select: { id: true, name: true, email: true } }, cancellationRequests: { orderBy: { createdAt: 'desc' }, take: 1 } } });
       return reply.code(201).send(project);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return reply.code(400).send({ error: 'Client does not exist' });
@@ -248,12 +248,29 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!params.success || !body.success) return reply.code(400).send({ error: 'Invalid project update' });
     const { budget, ...data } = body.data;
     try {
-      return await prisma.project.update({ where: { id: params.data.id }, data: { ...data, ...(budget !== undefined ? { budget: budget === null ? null : new Prisma.Decimal(budget) } : {}) }, include: { client: { select: { id: true, name: true, email: true } } } });
+      return await prisma.project.update({ where: { id: params.data.id }, data: { ...data, ...(budget !== undefined ? { budget: budget === null ? null : new Prisma.Decimal(budget) } : {}) }, include: { client: { select: { id: true, name: true, email: true } }, cancellationRequests: { orderBy: { createdAt: 'desc' }, take: 1 } } });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return reply.code(404).send({ error: 'Project not found' });
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') return reply.code(400).send({ error: 'Client does not exist' });
       throw error;
     }
+  });
+
+  app.patch('/cancellation-requests/:id', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    const body = z.object({ status: z.enum(['APPROVED', 'REJECTED']), adminNote: z.string().trim().max(2000).optional() }).safeParse(request.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: 'Invalid cancellation decision.' });
+    const result = await prisma.$transaction(async tx => {
+      const item = await tx.projectCancellationRequest.findUnique({ where: { id: params.data.id }, include: { project: { select: { id: true, status: true } } } });
+      if (!item) return null;
+      if (item.status !== 'PENDING') throw new Error('CANCELLATION_ALREADY_REVIEWED');
+      const updated = await tx.projectCancellationRequest.update({ where: { id: item.id }, data: { status: body.data.status, adminNote: body.data.adminNote || null, reviewedAt: new Date() } });
+      if (body.data.status === 'APPROVED') await tx.project.update({ where: { id: item.projectId }, data: { status: ProjectStatus.CANCELLED } });
+      return updated;
+    }).catch(error => { if (error instanceof Error && error.message === 'CANCELLATION_ALREADY_REVIEWED') return 'REVIEWED'; throw error; });
+    if (!result) return reply.code(404).send({ error: 'Cancellation request not found.' });
+    if (result === 'REVIEWED') return reply.code(409).send({ error: 'This cancellation request has already been reviewed.' });
+    return { message: body.data.status === 'APPROVED' ? 'Cancellation approved. Project moved to history.' : 'Cancellation declined. Project remains active.', cancellationRequest: result };
   });
 
   app.delete('/projects/:id', async (request, reply) => {
