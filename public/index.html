@@ -361,6 +361,13 @@ footer a:last-child:hover{color:var(--purple)}
   background: color-mix(in srgb, var(--purple) 13%, var(--surface));
   border-color: color-mix(in srgb, var(--purple) 30%, var(--line));
 }
+
+/* Floating WhatsApp contact */
+.whatsapp-float{position:fixed;right:24px;bottom:24px;z-index:1200;width:58px;height:58px;display:grid;place-items:center;border-radius:50%;background:#25D366;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.28);transition:transform .2s ease,box-shadow .2s ease}
+.whatsapp-float:hover{transform:translateY(-4px) scale(1.04);box-shadow:0 12px 34px rgba(37,211,102,.35)}
+.whatsapp-float:focus-visible{outline:3px solid var(--purple);outline-offset:4px}
+.whatsapp-float svg{width:31px;height:31px;display:block;fill:currentColor}
+@media(max-width:600px){.whatsapp-float{right:17px;bottom:18px;width:54px;height:54px}}
 </style>
 </head>
 <body>
@@ -478,7 +485,7 @@ footer a:last-child:hover{color:var(--purple)}
 <section id="contact" class="cta dk"><div class="wrap">
   <p class="eyebrow">LET'S WORK TOGETHER</p><h2>Have a project? Let's get to work.</h2>
   <p>Tell us what you need built, improved, secured or automated. Share a few details and let's discuss the right way to deliver it.</p>
-  <p class="contact-email">Prefer email? <a href="mailto:aabc@gmail.com">aabc@gmail.com</a></p>
+  <p class="contact-email">Prefer email? <a href="mailto:pybitbusiness@gmail.com">pybitbusiness@gmail.com</a></p>
   <form class="form" id="f">
     <div class="fields">
       <label>Your name<input name="n" required autocomplete="name"></label>
@@ -571,5 +578,6 @@ footer a:last-child:hover{color:var(--purple)}
 // Cinematic Pybit logo intro: let the 3.86s clip finish, then reveal the page.
 (function(){var wrap=document.getElementById('pybit-intro'),video=document.getElementById('pybit-intro-video');if(!wrap||!video)return;var finished=false;function closeIntro(){if(finished)return;finished=true;wrap.classList.add('done');setTimeout(function(){wrap.remove()},750)}video.addEventListener('ended',closeIntro,{once:true});video.addEventListener('error',closeIntro,{once:true});var fallback=setTimeout(closeIntro,5200);video.addEventListener('ended',function(){clearTimeout(fallback)},{once:true});if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)closeIntro();})();
 </script>
+<a class="whatsapp-float" href="https://wa.me/917456061191?text=Hi%20Pybit%2C%20I%27m%20interested%20in%20your%20services.%20I%27d%20like%20to%20discuss%20my%20project%20requirements%20and%20pricing." target="_blank" rel="noopener noreferrer" aria-label="Chat with Pybit on WhatsApp" title="Chat with Pybit on WhatsApp"><svg viewBox="0 0 32 32" role="img" aria-hidden="true"><path d="M16.04 2.67A13.27 13.27 0 0 0 4.65 22.76L2.8 29.33l6.72-1.76a13.3 13.3 0 1 0 6.52-24.9Zm0 24.16c-2.02 0-4-.54-5.73-1.56l-.41-.24-3.99 1.04 1.07-3.88-.27-.42a10.82 10.82 0 1 1 9.33 5.06Zm5.94-8.1c-.32-.16-1.9-.94-2.2-1.05-.3-.11-.51-.16-.73.16-.22.32-.84 1.05-1.03 1.27-.19.21-.38.24-.7.08-.32-.16-1.36-.5-2.59-1.6-.96-.85-1.61-1.9-1.8-2.22-.19-.32-.02-.49.14-.65.14-.14.32-.38.49-.57.16-.19.21-.32.32-.54.11-.22.05-.41-.03-.57-.08-.16-.73-1.76-1-2.41-.26-.63-.53-.54-.73-.55h-.62c-.22 0-.57.08-.86.41-.3.32-1.13 1.1-1.13 2.68s1.16 3.11 1.32 3.33c.16.22 2.28 3.48 5.52 4.88.77.33 1.37.53 1.84.68.77.24 1.47.21 2.02.13.62-.09 1.9-.78 2.17-1.54.27-.76.27-1.41.19-1.54-.08-.13-.3-.21-.62-.38Z"/></svg></a>
 </body>
 </html>
