@@ -79,7 +79,7 @@ export async function adminRoutes(app: FastifyInstance) {
         const claim = await tx.enquiry.updateMany({ where: { id: enquiry.id, status: EnquiryStatus.QUALIFIED }, data: { status: EnquiryStatus.CONVERTED } });
         if (claim.count !== 1) throw new Error('ENQUIRY_ALREADY_CONVERTED');
         let client = enquiry.clientId ? await tx.client.findUnique({ where: { id: enquiry.clientId } }) : null;
-        if (!client) client = await tx.client.upsert({ where: { email: enquiry.email.toLowerCase() }, update: { name: enquiry.name, company: enquiry.company, archivedAt: null }, create: { name: enquiry.name, email: enquiry.email.toLowerCase(), company: enquiry.company } });
+        if (!client) client = await tx.client.upsert({ where: { email: enquiry.email.toLowerCase() }, update: { name: enquiry.name, company: enquiry.company, phone: enquiry.phone, archivedAt: null }, create: { name: enquiry.name, email: enquiry.email.toLowerCase(), company: enquiry.company, phone: enquiry.phone } });
         else if (client.archivedAt) client = await tx.client.update({ where: { id: client.id }, data: { archivedAt: null } });
         const project = await tx.project.create({
           data: { name: projectName, description: details, status: ProjectStatus.PLANNING, clientId: client.id, ...(body.data.budget !== undefined && body.data.budget !== null ? { budget: new Prisma.Decimal(body.data.budget) } : {}), ...(body.data.dueDate ? { dueDate: body.data.dueDate } : {}) },

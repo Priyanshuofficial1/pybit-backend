@@ -11,8 +11,13 @@ const invoiceInput = z.object({
   description: z.string().trim().max(3000).optional(),
   totalAmount: z.number().finite().positive().max(9999999999.99),
   advanceAmount: z.number().finite().positive().optional(),
+  developmentFee: z.number().finite().min(0).max(9999999999.99).optional(),
+  domainCost: z.number().finite().min(0).max(9999999999.99).optional(),
+  hostingCost: z.number().finite().min(0).max(9999999999.99).optional(),
+  thirdPartyCost: z.number().finite().min(0).max(9999999999.99).optional(),
+  maintenanceCost: z.number().finite().min(0).max(9999999999.99).optional(),
   dueDate: z.coerce.date().optional()
-}).refine(v => v.advanceAmount === undefined || v.advanceAmount < v.totalAmount, { message: 'Advance must be less than the total amount.' });
+}).refine(v => v.advanceAmount === undefined || v.advanceAmount < v.totalAmount, { message: 'Advance must be less than the total amount.' }).refine(v => v.developmentFee === undefined || Math.abs(v.totalAmount - (v.developmentFee + (v.domainCost ?? 0) + (v.hostingCost ?? 0) + (v.thirdPartyCost ?? 0) + (v.maintenanceCost ?? 0))) < 0.005, { message: 'Invoice total must equal the itemised cost breakdown.' });
 const checkoutInput = z.object({ kind: z.enum(['FULL', 'ADVANCE', 'BALANCE']) });
 const verifyInput = z.object({ paymentRecordId: z.string().min(1), razorpayPaymentId: z.string().min(1), razorpaySignature: z.string().regex(/^[a-f0-9]{64}$/i) });
 const toPaise = (amount: Prisma.Decimal | number) => Math.round(Number(amount) * 100);
@@ -58,6 +63,11 @@ export async function paymentRoutes(app: FastifyInstance) {
       invoiceNumber, title: parsed.data.title, description: parsed.data.description,
       totalAmount: new Prisma.Decimal(parsed.data.totalAmount),
       advanceAmount: parsed.data.advanceAmount === undefined ? null : new Prisma.Decimal(parsed.data.advanceAmount),
+      developmentFee: parsed.data.developmentFee === undefined ? null : new Prisma.Decimal(parsed.data.developmentFee),
+      domainCost: parsed.data.domainCost === undefined ? null : new Prisma.Decimal(parsed.data.domainCost),
+      hostingCost: parsed.data.hostingCost === undefined ? null : new Prisma.Decimal(parsed.data.hostingCost),
+      thirdPartyCost: parsed.data.thirdPartyCost === undefined ? null : new Prisma.Decimal(parsed.data.thirdPartyCost),
+      maintenanceCost: parsed.data.maintenanceCost === undefined ? null : new Prisma.Decimal(parsed.data.maintenanceCost),
       dueDate: parsed.data.dueDate, clientId: project.clientId, projectId: project.id, status: InvoiceStatus.ISSUED
     }, include: { client: { select: { id: true, name: true, email: true } }, project: { select: { id: true, name: true } } } });
     return reply.code(201).send({ invoice });

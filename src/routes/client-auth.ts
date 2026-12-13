@@ -19,7 +19,10 @@ const passwordChangeSchema = z.object({ currentPassword: z.string().min(1).max(2
 const projectRequestSchema = z.object({
   projectName: z.string().trim().min(2).max(160),
   service: z.enum(['web-development', 'app-development', 'software-development', 'cybersecurity', 'automation', 'graphic-design', 'other']),
-  message: z.string().trim().min(10).max(5000)
+  message: z.string().trim().min(10).max(5000),
+  phone: z.string().trim().min(7).max(30),
+  budgetRange: z.string().trim().max(60).optional(),
+  timeline: z.string().trim().max(80).optional()
 });
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -35,19 +38,23 @@ export async function clientAuthRoutes(app: FastifyInstance) {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const parsed = projectRequestSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: 'Add a project name, choose a service and provide at least 10 characters of project details.' });
-    const client = await prisma.client.findUnique({ where: { id: request.user.sub }, select: { id: true, name: true, email: true, company: true } });
+    const client = await prisma.client.findUnique({ where: { id: request.user.sub }, select: { id: true, name: true, email: true, company: true, phone: true } });
     if (!client) return reply.code(401).send({ error: 'Client account not found. Please sign in again.' });
     const enquiry = await prisma.enquiry.create({
       data: {
         name: client.name,
         email: client.email,
         company: client.company,
+        phone: parsed.data.phone,
+        budgetRange: parsed.data.budgetRange || null,
+        timeline: parsed.data.timeline || null,
         service: parsed.data.service,
         message: `New project request: ${parsed.data.projectName}\n\n${parsed.data.message}`,
         clientId: client.id
       },
       select: { id: true, createdAt: true }
     });
+    await prisma.client.update({ where: { id: client.id }, data: { phone: parsed.data.phone } });
     return reply.code(201).send({ message: 'Your project request has been sent to Pybit. Our team will review it and get back to you.', enquiryId: enquiry.id, receivedAt: enquiry.createdAt });
   });
   app.post('/register', { config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (request, reply) => {

@@ -30,7 +30,7 @@ describe('Pybit API foundation', () => {
     const app = await appPromise;
     const response = await app.inject({
       method: 'POST', url: '/api/v1/contact',
-      payload: { name: 'Test User', email: 'test@example.com', service: 'other', message: 'This is a test message.', website: 'https://spam.example' }
+      payload: { name: 'Test User', email: 'test@example.com', phone: '+919876543210', service: 'other', message: 'This is a test message.', website: 'https://spam.example' }
     });
     expect(response.statusCode).toBe(202);
     expect(response.json()).toMatchObject({ message: 'Enquiry received' });

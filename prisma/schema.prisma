@@ -52,6 +52,9 @@ model Enquiry {
   company   String?
   service   String
   message   String        @db.Text
+  phone     String?
+  budgetRange String?
+  timeline  String?
   status    EnquiryStatus @default(NEW)
   clientId  String?
   client    Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
@@ -126,6 +129,11 @@ model Invoice {
   description   String?          @db.Text
   totalAmount   Decimal          @db.Decimal(12, 2)
   advanceAmount Decimal?         @db.Decimal(12, 2)
+  developmentFee Decimal?        @db.Decimal(12, 2)
+  domainCost     Decimal?        @db.Decimal(12, 2)
+  hostingCost    Decimal?        @db.Decimal(12, 2)
+  thirdPartyCost Decimal?        @db.Decimal(12, 2)
+  maintenanceCost Decimal?       @db.Decimal(12, 2)
   currency      String           @default("INR")
   status        InvoiceStatus    @default(DRAFT)
   dueDate       DateTime?

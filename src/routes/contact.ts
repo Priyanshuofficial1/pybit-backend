@@ -23,6 +23,9 @@ export async function contactRoutes(app: FastifyInstance) {
           name: parsed.data.name,
           email: parsed.data.email.toLowerCase(),
           company: parsed.data.company || null,
+          phone: parsed.data.phone,
+          budgetRange: parsed.data.budgetRange || null,
+          timeline: parsed.data.timeline || null,
           service: parsed.data.service,
           message: parsed.data.message
         },

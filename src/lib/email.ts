@@ -22,7 +22,7 @@ export async function sendVerificationEmail(to: string, name: string, token: str
   }
 }
 
-export async function sendContactNotification(input: { name: string; email: string; company?: string | null; service: string; message: string }) {
+export async function sendContactNotification(input: { name: string; email: string; company?: string | null; phone: string; budgetRange?: string; timeline?: string; service: string; message: string }) {
   if (!env.RESEND_API_KEY || !env.CONTACT_NOTIFICATION_EMAIL) return;
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -35,7 +35,7 @@ export async function sendContactNotification(input: { name: string; email: stri
       to: [env.CONTACT_NOTIFICATION_EMAIL],
       reply_to: input.email,
       subject: `New Pybit enquiry — ${input.service}`,
-      html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#171323"><h1>New project enquiry</h1><p><b>Name:</b> ${escapeHtml(input.name)}</p><p><b>Email:</b> ${escapeHtml(input.email)}</p><p><b>Company:</b> ${escapeHtml(input.company || 'Not provided')}</p><p><b>Service:</b> ${escapeHtml(input.service)}</p><h2>Project details</h2><p style="white-space:pre-wrap">${escapeHtml(input.message)}</p></div>`
+      html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto;color:#171323"><h1>New project enquiry</h1><p><b>Name:</b> ${escapeHtml(input.name)}</p><p><b>Email:</b> ${escapeHtml(input.email)}</p><p><b>Company:</b> ${escapeHtml(input.company || 'Not provided')}</p><p><b>Phone:</b> ${escapeHtml(input.phone)}</p><p><b>Budget:</b> ${escapeHtml(input.budgetRange || 'Not specified')}</p><p><b>Timeline:</b> ${escapeHtml(input.timeline || 'Not specified')}</p><p><b>Service:</b> ${escapeHtml(input.service)}</p><h2>Project details</h2><p style="white-space:pre-wrap">${escapeHtml(input.message)}</p></div>`
     })
   });
   if (!response.ok) {
