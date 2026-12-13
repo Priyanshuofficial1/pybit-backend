@@ -137,7 +137,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const projects = await prisma.project.findMany({
       where: { clientId: request.user.sub },
-      select: { id: true, name: true, description: true, status: true, startDate: true, dueDate: true, createdAt: true, updatedAt: true, cancellationRequests: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, reason: true, status: true, adminNote: true, createdAt: true, updatedAt: true, reviewedAt: true } } },
+      select: { id: true, name: true, description: true, status: true, startDate: true, dueDate: true, createdAt: true, updatedAt: true, cancellationRequests: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, reason: true, status: true, adminNote: true, createdAt: true, updatedAt: true, reviewedAt: true } }, updates: { orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, title: true, message: true, createdAt: true } } },
       orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }]
     });
     return { projects };

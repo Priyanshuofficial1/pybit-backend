@@ -103,9 +103,21 @@ model Project {
   updatedAt            DateTime                     @updatedAt
   invoices             Invoice[]
   cancellationRequests ProjectCancellationRequest[]
+  updates              ProjectUpdate[]
 
   @@index([status, dueDate])
   @@index([clientId])
+}
+
+model ProjectUpdate {
+  id        String   @id @default(cuid())
+  title     String
+  message   String   @db.Text
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
 }
 
 model ProjectCancellationRequest {

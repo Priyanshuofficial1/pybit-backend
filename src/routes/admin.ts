@@ -256,6 +256,25 @@ export async function adminRoutes(app: FastifyInstance) {
     }
   });
 
+  app.get('/projects/:id/updates', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    if (!params.success) return reply.code(400).send({ error: 'Invalid project ID' });
+    const project = await prisma.project.findUnique({ where: { id: params.data.id }, select: { id: true } });
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+    const updates = await prisma.projectUpdate.findMany({ where: { projectId: project.id }, orderBy: { createdAt: 'desc' } });
+    return { updates };
+  });
+
+  app.post('/projects/:id/updates', async (request, reply) => {
+    const params = idParams.safeParse(request.params);
+    const body = z.object({ title: z.string().trim().min(3).max(120), message: z.string().trim().min(5).max(4000) }).safeParse(request.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: 'Enter an update title and message.' });
+    const project = await prisma.project.findUnique({ where: { id: params.data.id }, select: { id: true } });
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+    const update = await prisma.projectUpdate.create({ data: { projectId: project.id, title: body.data.title, message: body.data.message } });
+    return reply.code(201).send({ message: 'Project update published to the client dashboard.', update });
+  });
+
   app.patch('/cancellation-requests/:id', async (request, reply) => {
     const params = idParams.safeParse(request.params);
     const body = z.object({ status: z.enum(['APPROVED', 'REJECTED']), adminNote: z.string().trim().max(2000).optional() }).safeParse(request.body);
