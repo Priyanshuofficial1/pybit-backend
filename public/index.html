@@ -362,6 +362,30 @@ footer a:last-child:hover{color:var(--purple)}
   border-color: color-mix(in srgb, var(--purple) 30%, var(--line));
 }
 
+
+/* Process section — six clear, connected stage cards */
+.proc{padding-block:clamp(76px,9vw,124px);overflow:hidden}
+.process-heading{display:grid;grid-template-columns:1.2fr .8fr;gap:48px;align-items:end}
+.process-heading .eyebrow{color:#B994FF;margin-bottom:18px}
+.proc h2{max-width:13ch;font-size:clamp(2.5rem,5.4vw,4.6rem);letter-spacing:-.055em;line-height:.98}
+.process-intro{max-width:38ch;color:#B9B2CA;font-size:1.05rem;line-height:1.75;padding-bottom:5px}
+.proc .steps{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:52px;row-gap:18px}
+.proc .steps article,.proc .steps article+article{position:relative;isolation:isolate;min-height:230px;padding:27px 27px 30px;border:1px solid rgba(185,148,255,.2);border-radius:22px;background:linear-gradient(145deg,rgba(155,107,255,.17),rgba(255,255,255,.035));display:flex;flex-direction:column;align-items:flex-start;overflow:hidden;transition:transform .3s ease,border-color .3s ease,background .3s ease,box-shadow .3s ease}
+.proc .steps article::before{content:counter(s,decimal-leading-zero);counter-increment:s;display:grid;place-items:center;width:42px;height:42px;margin:0 0 25px;border-radius:13px;background:rgba(185,148,255,.15);border:1px solid rgba(185,148,255,.28);color:#D8C5FF;font:700 .9rem var(--display);transform:none}
+.proc .steps article::after{content:"";position:absolute;z-index:-1;width:150px;height:150px;right:-92px;bottom:-104px;border-radius:50%;background:#9B6BFF;filter:blur(32px);opacity:.16;transition:opacity .3s,transform .4s}
+.proc .steps article:hover{transform:translateY(-6px);border-color:rgba(185,148,255,.58);background:linear-gradient(145deg,rgba(155,107,255,.24),rgba(255,255,255,.055));box-shadow:0 22px 54px rgba(0,0,0,.2)}
+.proc .steps article:hover::after{opacity:.32;transform:scale(1.25)}
+.proc .step-label{display:block;color:#C9B2FF;font-size:.66rem;letter-spacing:.14em;margin-bottom:12px}
+.proc .steps h3{font-size:clamp(1.35rem,1.8vw,1.65rem);line-height:1.12;margin:0 0 12px;color:#F7F3FF}
+.proc .steps p{max-width:36ch;font-size:.96rem;line-height:1.65;color:#B9B2CA;margin-top:auto}
+@media(max-width:900px){.process-heading{grid-template-columns:1fr;gap:20px}.process-intro{max-width:55ch}.proc .steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.proc{padding-block:72px}.process-heading{gap:16px}.proc h2{max-width:11ch}.proc .steps{grid-template-columns:1fr;gap:13px;margin-top:34px}.proc .steps article,.proc .steps article+article{min-height:0;padding:23px;border-radius:18px}.proc .steps article::before{margin-bottom:18px}.proc .steps p{margin-top:0}}
+
+/* Keep process cards intentionally dark against the dark section for readable contrast. */
+html body .proc.dk .steps > article,html body .proc.dk .steps > article+article{background:linear-gradient(145deg,rgba(105,68,174,.34),rgba(31,23,48,.92));border-color:rgba(185,148,255,.26)}
+html body .proc.dk .steps > article:hover{background:linear-gradient(145deg,rgba(122,80,198,.42),rgba(36,27,56,.96));border-color:rgba(185,148,255,.62)}
+.proc h2{max-width:18ch;font-size:clamp(2.4rem,4.6vw,4.1rem)}
+
 /* Floating WhatsApp contact */
 .whatsapp-float{position:fixed;right:24px;bottom:24px;z-index:1200;width:58px;height:58px;display:grid;place-items:center;border-radius:50%;background:#25D366;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.28);transition:transform .2s ease,box-shadow .2s ease}
 .whatsapp-float:hover{transform:translateY(-4px) scale(1.04);box-shadow:0 12px 34px rgba(37,211,102,.35)}
@@ -452,7 +476,7 @@ footer a:last-child:hover{color:var(--purple)}
 </div></section>
 
 <section id="approach" class="proc dk"><div class="wrap">
-  <h2>A clear process. A finished deliverable.</h2>
+  <div class="process-heading"><div><p class="eyebrow">HOW WE WORK</p><h2>A clear process. A finished deliverable.</h2></div><p class="process-intro">Six thoughtful stages keep every project aligned—from the first conversation to a confident handover.</p></div>
   <div class="steps">
     <article><span class="step-label">01 / DISCOVER</span><h3>Understand the brief</h3><p>We learn about your goals, users, constraints and what success should look like.</p></article>
     <article><span class="step-label">02 / DEFINE</span><h3>Agree on the scope</h3><p>We shape the approach, priorities, timeline and deliverables before work begins.</p></article>
