@@ -157,3 +157,13 @@ td{font-size:13px;padding:17px 19px;line-height:1.45}
 .toolbar-right{gap:12px}
 @media(max-width:1100px){.page-wrap{padding:34px 25px 24px}.stats-grid{gap:13px}}
 @media(max-width:760px){.page-wrap{padding:26px 15px}.page-heading{margin-bottom:24px}.page-heading h1{font-size:30px}.page-heading p{font-size:13px}.stat-card{padding:14px;min-height:130px}.stat-value{font-size:28px}th{padding:12px 13px}td{padding:13px;font-size:12px}.modal{padding:18px}}
+
+/* WhatsApp actions on enquiry records */
+.btn-whatsapp,.btn-whatsapp-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap}
+.btn-whatsapp{background:#16864a!important;color:#fff!important;border:1px solid #16864a!important}
+.btn-whatsapp:hover{background:#116d3b!important;border-color:#116d3b!important}
+.btn-whatsapp-outline{background:#17251d!important;color:#8ce2ad!important;border:1px solid #286b43!important}
+.btn-whatsapp-outline:hover{background:#203b2b!important}
+.btn-whatsapp-compact{font-size:10px;padding:7px 10px;margin-top:7px;border-radius:7px}
+.whatsapp-actions{justify-content:flex-start;flex-wrap:wrap}
+@media(max-width:600px){.whatsapp-actions .btn{width:100%;white-space:normal}}
