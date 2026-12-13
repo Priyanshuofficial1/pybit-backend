@@ -339,6 +339,28 @@ footer a:last-child:hover{color:var(--purple)}
   .solution-card,.mv div,.svc>div{transition:none!important}
 }
 
+/* Unified soft-lavender treatment for every content card */
+:root:not([data-theme="dark"]) .price-card,
+:root:not([data-theme="dark"]) .solution-card,
+:root:not([data-theme="dark"]) .svc > div,
+:root:not([data-theme="dark"]) .mv > div,
+:root:not([data-theme="dark"]) .steps > article {
+  background: #E9E0FF;
+  border-color: #D5C6F5;
+}
+:root:not([data-theme="dark"]) .price-card:hover,
+:root:not([data-theme="dark"]) .solution-card:hover,
+:root:not([data-theme="dark"]) .svc > div:hover {
+  background: #E3D6FF;
+}
+:root[data-theme="dark"] .price-card,
+:root[data-theme="dark"] .solution-card,
+:root[data-theme="dark"] .svc > div,
+:root[data-theme="dark"] .mv > div,
+:root[data-theme="dark"] .steps > article {
+  background: color-mix(in srgb, var(--purple) 13%, var(--surface));
+  border-color: color-mix(in srgb, var(--purple) 30%, var(--line));
+}
 </style>
 </head>
 <body>
