@@ -19,13 +19,13 @@ const passwordChangeSchema = z.object({ currentPassword: z.string().min(1).max(2
 const projectRequestSchema = z.object({
   projectName: z.string().trim().min(2).max(160),
   service: z.enum(['web-development', 'app-development', 'software-development', 'cybersecurity', 'automation', 'graphic-design', 'other']),
-  message: z.string().trim().min(10).max(5000),
+  message: z.string().trim().max(5000).optional().default(''),
   phone: z.string().trim().min(7).max(30),
   budgetRange: z.string().trim().max(60).optional(),
   timeline: z.string().trim().max(80).optional()
 });
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-const cancellationSchema = z.object({ reason: z.string().trim().min(10).max(2000) });
+const cancellationSchema = z.object({ confirmation: z.literal('DELETE') });
 
 export async function clientAuthRoutes(app: FastifyInstance) {
   const authenticateActiveClient = async (request: Parameters<typeof app.authenticate>[0], reply: Parameters<typeof app.authenticate>[1]) => {
@@ -38,7 +38,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
   app.post('/projects/request', { preHandler: authenticateActiveClient, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const parsed = projectRequestSchema.safeParse(request.body);
-    if (!parsed.success) return reply.code(400).send({ error: 'Add a project name, choose a service and provide at least 10 characters of project details.' });
+    if (!parsed.success) return reply.code(400).send({ error: 'Add a project name, choose a service and check your contact details.' });
     const client = await prisma.client.findUnique({ where: { id: request.user.sub }, select: { id: true, name: true, email: true, company: true, phone: true } });
     if (!client) return reply.code(401).send({ error: 'Client account not found. Please sign in again.' });
     const enquiry = await prisma.enquiry.create({
@@ -50,7 +50,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
         budgetRange: parsed.data.budgetRange || null,
         timeline: parsed.data.timeline || null,
         service: parsed.data.service,
-        message: `New project request: ${parsed.data.projectName}\n\n${parsed.data.message}`,
+        message: `New project request: ${parsed.data.projectName}${parsed.data.message ? `\n\n${parsed.data.message}` : ''}`,
         clientId: client.id
       },
       select: { id: true, createdAt: true }
@@ -146,13 +146,13 @@ export async function clientAuthRoutes(app: FastifyInstance) {
   app.post('/projects/:id/cancellation-request', { preHandler: authenticateActiveClient, config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (request, reply) => {
     const params = z.object({ id: z.string().min(1).max(64) }).safeParse(request.params);
     const body = cancellationSchema.safeParse(request.body);
-    if (!params.success || !body.success) return reply.code(400).send({ error: 'Provide a cancellation reason of at least 10 characters.' });
+    if (!params.success || !body.success) return reply.code(400).send({ error: 'Type DELETE exactly to confirm this cancellation request.' });
     const project = await prisma.project.findFirst({ where: { id: params.data.id, clientId: request.user.sub }, select: { id: true, status: true } });
     if (!project) return reply.code(404).send({ error: 'Project not found in your account.' });
     if ([ 'COMPLETED', 'CANCELLED' ].includes(project.status)) return reply.code(409).send({ error: 'This project is already completed or cancelled.' });
     const pending = await prisma.projectCancellationRequest.findFirst({ where: { projectId: project.id, status: 'PENDING' }, select: { id: true } });
     if (pending) return reply.code(409).send({ error: 'A cancellation request is already awaiting Pybit review.' });
-    const cancellationRequest = await prisma.projectCancellationRequest.create({ data: { projectId: project.id, clientId: request.user.sub, reason: body.data.reason } });
+    const cancellationRequest = await prisma.projectCancellationRequest.create({ data: { projectId: project.id, clientId: request.user.sub, reason: 'Client confirmed DELETE' } });
     return reply.code(201).send({ message: 'Your cancellation request has been sent to Pybit for review. Your project remains active until a decision is made.', cancellationRequest });
   });
 
