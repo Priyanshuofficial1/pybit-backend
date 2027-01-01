@@ -20,7 +20,7 @@ export default async function handler(req: any, res: any) {
     }
     app.server.emit('request', req, res);
   } catch (error) {
-    console.error('Pybit API function failed', error);
+    console.error('Pibixo API function failed', error);
     res.statusCode = 500;
     res.setHeader('content-type', 'application/json; charset=utf-8');
     res.end(JSON.stringify({ error: 'Internal server error' }));

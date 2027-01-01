@@ -38,7 +38,7 @@ export async function contactRoutes(app: FastifyInstance) {
         request.log.error({ err: notificationError, enquiryId: enquiry.id }, 'Enquiry saved but email notification failed');
       }
       return reply.code(201).send({
-        message: 'Thanks for contacting Pybit. We have received your enquiry.',
+        message: 'Thanks for contacting Pibixo. We have received your enquiry.',
         enquiryId: enquiry.id,
         receivedAt: enquiry.createdAt
       });

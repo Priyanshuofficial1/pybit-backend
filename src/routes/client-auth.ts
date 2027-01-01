@@ -33,7 +33,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
     if (reply.sent) return;
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
     const activeClient = await prisma.client.findUnique({ where: { id: request.user.sub }, select: { archivedAt: true } });
-    if (!activeClient || activeClient.archivedAt) return reply.code(401).send({ error: 'This client account is archived or unavailable. Contact Pybit for assistance.' });
+    if (!activeClient || activeClient.archivedAt) return reply.code(401).send({ error: 'This client account is archived or unavailable. Contact Pibixo for assistance.' });
   };
   app.post('/projects/request', { preHandler: authenticateActiveClient, config: { rateLimit: { max: 5, timeWindow: '1 hour' } } }, async (request, reply) => {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
@@ -56,7 +56,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
       select: { id: true, createdAt: true }
     });
     await prisma.client.update({ where: { id: client.id }, data: { phone: parsed.data.phone } });
-    return reply.code(201).send({ message: 'Your project request has been sent to Pybit. Our team will review it and get back to you.', enquiryId: enquiry.id, receivedAt: enquiry.createdAt });
+    return reply.code(201).send({ message: 'Your project request has been sent to Pibixo. Our team will review it and get back to you.', enquiryId: enquiry.id, receivedAt: enquiry.createdAt });
   });
   app.post('/register', { config: { rateLimit: { max: 3, timeWindow: '1 hour' } } }, async (request, reply) => {
     const parsed = registerSchema.safeParse(request.body);
@@ -65,7 +65,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
 
     const email = parsed.data.email.toLowerCase();
     const existingClient = await prisma.client.findUnique({ where: { email }, include: { auth: true } });
-    if (existingClient?.archivedAt) return reply.code(403).send({ error: 'This client record is archived. Please contact Pybit for assistance.' });
+    if (existingClient?.archivedAt) return reply.code(403).send({ error: 'This client record is archived. Please contact Pibixo for assistance.' });
     if (existingClient?.auth) return reply.code(409).send({ error: 'An account already exists for this email. Please sign in or contact support.' });
 
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
@@ -92,7 +92,7 @@ export async function clientAuthRoutes(app: FastifyInstance) {
     const auth = await prisma.clientAuth.findUnique({ where: { verificationTokenHash: hashToken(parsed.data.token) }, include: { client: true } });
     if (!auth || !auth.verificationExpiresAt || auth.verificationExpiresAt < new Date()) return reply.code(400).send({ error: 'Invalid or expired verification link.' });
     await prisma.clientAuth.update({ where: { id: auth.id }, data: { verifiedAt: new Date(), verificationTokenHash: null, verificationExpiresAt: null } });
-    return { message: 'Email verified. You can now sign in to your Pybit account.' };
+    return { message: 'Email verified. You can now sign in to your Pibixo account.' };
   });
 
   app.post('/login', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (request, reply) => {
@@ -151,9 +151,9 @@ export async function clientAuthRoutes(app: FastifyInstance) {
     if (!project) return reply.code(404).send({ error: 'Project not found in your account.' });
     if ([ 'COMPLETED', 'CANCELLED' ].includes(project.status)) return reply.code(409).send({ error: 'This project is already completed or cancelled.' });
     const pending = await prisma.projectCancellationRequest.findFirst({ where: { projectId: project.id, status: 'PENDING' }, select: { id: true } });
-    if (pending) return reply.code(409).send({ error: 'A cancellation request is already awaiting Pybit review.' });
+    if (pending) return reply.code(409).send({ error: 'A cancellation request is already awaiting Pibixo review.' });
     const cancellationRequest = await prisma.projectCancellationRequest.create({ data: { projectId: project.id, clientId: request.user.sub, reason: 'Client confirmed DELETE' } });
-    return reply.code(201).send({ message: 'Your cancellation request has been sent to Pybit for review. Your project remains active until a decision is made.', cancellationRequest });
+    return reply.code(201).send({ message: 'Your cancellation request has been sent to Pibixo for review. Your project remains active until a decision is made.', cancellationRequest });
   });
 
   app.get('/requests', { preHandler: authenticateActiveClient }, async (request, reply) => {

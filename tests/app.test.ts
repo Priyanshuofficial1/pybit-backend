@@ -8,12 +8,12 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('Pybit API foundation', () => {
+describe('Pibixo API foundation', () => {
   it('returns a healthy service status', async () => {
     const app = await appPromise;
     const response = await app.inject({ method: 'GET', url: '/health' });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ status: 'ok', service: 'pybit-api' });
+    expect(response.json()).toMatchObject({ status: 'ok', service: 'pibixo-api' });
   });
 
   it('rejects malformed contact submissions before database access', async () => {

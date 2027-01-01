@@ -25,7 +25,7 @@ export async function buildApp() {
     catch { return reply.code(401).send({ error: 'Unauthorized' }); }
     if (request.user.role === 'client') {
       const client = await prisma.client.findUnique({ where: { id: request.user.sub }, select: { archivedAt: true } });
-      if (client?.archivedAt) return reply.code(401).send({ error: 'This client account is archived. Contact Pybit for assistance.' });
+      if (client?.archivedAt) return reply.code(401).send({ error: 'This client account is archived. Contact Pibixo for assistance.' });
     }
   });
   await app.register(cors, {

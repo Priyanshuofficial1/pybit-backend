@@ -12,7 +12,7 @@ try {
 }
 
 const shutdown = async (signal: string) => {
-  app.log.info({ signal }, 'Shutting down Pybit API');
+  app.log.info({ signal }, 'Shutting down Pibixo API');
   await app.close();
   await prisma.$disconnect();
   process.exit(0);

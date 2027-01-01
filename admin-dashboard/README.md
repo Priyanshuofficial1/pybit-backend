@@ -1,6 +1,6 @@
-# Pybit Studio Control
+# Pibixo Studio Control
 
-Private React + TypeScript admin dashboard for the Pybit API.
+Private React + TypeScript admin dashboard for the Pibixo API.
 
 ## Local development
 
@@ -12,4 +12,4 @@ Vite proxies `/api/*` requests to the local API. The dashboard stores the short-
 
 ## Production build
 
-Run `npm run build`. Deploy the generated `dist/` directory as a static site and configure the hosting platform to proxy `/api/*` to the deployed Pybit API. Use HTTPS and set the API's `CORS_ORIGIN` to the dashboard's exact origin if requests are not same-origin.
+Run `npm run build`. Deploy the generated `dist/` directory as a static site and configure the hosting platform to proxy `/api/*` to the deployed Pibixo API. Use HTTPS and set the API's `CORS_ORIGIN` to the dashboard's exact origin if requests are not same-origin.

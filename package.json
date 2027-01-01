@@ -1,8 +1,8 @@
 {
-  "name": "pybit-backend",
+  "name": "pibixo-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Pybit service platform API",
+  "description": "Pibixo service platform API",
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",

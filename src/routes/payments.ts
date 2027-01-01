@@ -90,14 +90,14 @@ export async function paymentRoutes(app: FastifyInstance) {
 
   app.post('/client/invoices/:id/checkout', { preHandler: app.authenticate, config: { rateLimit: { max: 8, timeWindow: '1 minute' } } }, async (request, reply) => {
     if (request.user.role !== 'client') return reply.code(403).send({ error: 'Forbidden' });
-    if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) return reply.code(503).send({ error: 'Online payments are not enabled yet. Please contact Pybit for payment details.' });
+    if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) return reply.code(503).send({ error: 'Online payments are not enabled yet. Please contact Pibixo for payment details.' });
     const params = z.object({ id: z.string().min(1).max(64) }).safeParse(request.params);
     const body = checkoutInput.safeParse(request.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: 'Invalid checkout request.' });
     const summary = await invoiceSummary(params.data.id);
     if (!summary || summary.invoice.clientId !== request.user.sub) return reply.code(404).send({ error: 'Invoice not found.' });
     if (summary.invoice.status !== InvoiceStatus.ISSUED || summary.outstanding <= 0) return reply.code(409).send({ error: 'This invoice has no outstanding balance.' });
-    if (summary.invoice.currency !== 'INR') return reply.code(400).send({ error: 'Online checkout is currently available only for INR invoices. Contact Pybit for international payment instructions.' });
+    if (summary.invoice.currency !== 'INR') return reply.code(400).send({ error: 'Online checkout is currently available only for INR invoices. Contact Pibixo for international payment instructions.' });
     await prisma.invoicePayment.updateMany({ where: { invoiceId: summary.invoice.id, status: InvoicePaymentStatus.CREATED, createdAt: { lt: new Date(Date.now() - 15 * 60 * 1000) } }, data: { status: InvoicePaymentStatus.FAILED } });
     const pending = await prisma.invoicePayment.count({ where: { invoiceId: summary.invoice.id, status: InvoicePaymentStatus.CREATED, createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) } } });
     if (pending > 0) return reply.code(409).send({ error: 'A payment attempt is already in progress for this invoice. Refresh the page before trying again.' });
@@ -113,7 +113,7 @@ export async function paymentRoutes(app: FastifyInstance) {
     if (!Number.isFinite(amount) || amount <= 0 || amount > summary.outstanding) return reply.code(400).send({ error: 'Invalid payment amount.' });
     const record = await prisma.invoicePayment.create({ data: { invoiceId: summary.invoice.id, amount: new Prisma.Decimal(amount), kind } });
     try {
-      const order = await razorpayRequest('/orders', 'POST', { amount: toPaise(amount), currency: 'INR', receipt: `pybit_${record.id}`.slice(0, 40), notes: { invoiceNumber: summary.invoice.invoiceNumber, invoicePaymentId: record.id } });
+      const order = await razorpayRequest('/orders', 'POST', { amount: toPaise(amount), currency: 'INR', receipt: `pibixo_${record.id}`.slice(0, 40), notes: { invoiceNumber: summary.invoice.invoiceNumber, invoicePaymentId: record.id } });
       await prisma.invoicePayment.update({ where: { id: record.id }, data: { razorpayOrderId: order.id } });
       return { keyId: env.RAZORPAY_KEY_ID, orderId: order.id, amount: order.amount, currency: order.currency, paymentRecordId: record.id, invoice: { invoiceNumber: summary.invoice.invoiceNumber, title: summary.invoice.title } };
     } catch (error) {
@@ -135,7 +135,7 @@ export async function paymentRoutes(app: FastifyInstance) {
     if (record.status !== InvoicePaymentStatus.PAID) {
       const payment = await razorpayRequest(`/payments/${encodeURIComponent(parsed.data.razorpayPaymentId)}`, 'GET');
       if (payment.order_id !== record.razorpayOrderId || payment.status !== 'captured' || Number(payment.amount) !== toPaise(record.amount) || payment.currency !== 'INR') {
-        return reply.code(409).send({ error: 'Payment has not been captured yet. If money was deducted, contact Pybit before retrying.' });
+        return reply.code(409).send({ error: 'Payment has not been captured yet. If money was deducted, contact Pibixo before retrying.' });
       }
       await prisma.$transaction(async tx => {
         // Serialize settlement for this invoice so two concurrent callbacks cannot overpay it.

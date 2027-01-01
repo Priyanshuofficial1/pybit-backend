@@ -11,7 +11,7 @@ export default async function handler(req: any, res: any) {
     req.url = (req.url || '/').replace(/^\/api\/health(?=\?|$)/, '/health');
     app.server.emit('request', req, res);
   } catch (error) {
-    console.error('Pybit health function failed', error);
+    console.error('Pibixo health function failed', error);
     res.statusCode = 500;
     res.setHeader('content-type', 'application/json; charset=utf-8');
     res.end(JSON.stringify({ error: 'Internal server error' }));

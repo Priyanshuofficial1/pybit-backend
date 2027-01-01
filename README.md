@@ -1,6 +1,6 @@
-# Pybit Backend
+# Pibixo Backend
 
-Standalone API foundation for Pybit's client enquiry and service-delivery workflow. This project is separate from the approved website so frontend work remains untouched.
+Standalone API foundation for Pibixo's client enquiry and service-delivery workflow. This project is separate from the approved website so frontend work remains untouched.
 
 ## Stack
 
@@ -53,7 +53,7 @@ Allowed `service` values: `web-development`, `app-development`, `software-develo
 5. Set `JWT_SECRET` to a random secret of at least 32 characters. Keep it private.
 6. Add your chosen `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` (at least 12 characters) to `.env`, then run `npm run admin:create` once. The password is hashed with bcrypt before storage. Remove `ADMIN_PASSWORD` from `.env` immediately after the account is created; keep `ADMIN_EMAIL` if desired.
 7. Generate the Prisma client with `npm run db:generate`.
-8. The initial schema and admin-user migration are already applied to the Pybit Supabase project. Verify with `npx prisma migrate status`. Do **not** run `db push` or replay applied SQL migrations.
+8. The initial schema and admin-user migration are already applied to the Pibixo Supabase project. Verify with `npx prisma migrate status`. Do **not** run `db push` or replay applied SQL migrations.
 9. Run `npm run dev`.
 
 ## Admin dashboard

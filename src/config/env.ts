@@ -13,7 +13,7 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
-  RESEND_FROM_EMAIL: z.string().default('Pybit <onboarding@resend.dev>'),
+  RESEND_FROM_EMAIL: z.string().default('Pibixo <onboarding@resend.dev>'),
   APP_URL: z.string().url().default('http://localhost:4174'),
   CONTACT_NOTIFICATION_EMAIL: z.preprocess((value) => value === '' ? undefined : value, z.string().email().optional())
 });
