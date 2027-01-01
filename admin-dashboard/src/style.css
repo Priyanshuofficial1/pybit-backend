@@ -167,3 +167,54 @@ td{font-size:13px;padding:17px 19px;line-height:1.45}
 .btn-whatsapp-compact{font-size:10px;padding:7px 10px;margin-top:7px;border-radius:7px}
 .whatsapp-actions{justify-content:flex-start;flex-wrap:wrap}
 @media(max-width:600px){.whatsapp-actions .btn{width:100%;white-space:normal}}
+
+/* Readability pass: raise the minimum type size across every admin workspace. */
+:root{font-family:'Instrument Sans',sans-serif}
+body{font-size:15px}
+.nav-item{font-size:15px;min-height:46px}
+.workspace strong{font-size:13px}.workspace small{font-size:12px}
+.secure-note strong{font-size:12px}.secure-note small{font-size:11px}
+.profile-copy strong{font-size:12px}.profile-copy small{font-size:11px}
+.breadcrumbs{font-size:14px}
+.eyebrow,.nav-label{font-size:11px;letter-spacing:1.25px}
+.page-heading p{font-size:16px;line-height:1.6}
+.stat-top{font-size:15px}.stat-meta{font-size:14px}
+.panel-head h3{font-size:21px}
+th{font-size:12px;letter-spacing:.9px}
+td{font-size:14px;line-height:1.5}
+.person-cell strong,.project-name strong{font-size:15px}
+.person-cell small,.project-name small{font-size:13px}
+.status{font-size:12px}
+.status-select{font-size:13px}
+.btn{font-size:14px}
+.text-link{font-size:13px}
+.searchbox input,.filter-select{font-size:14px}
+.searchbox kbd{font-size:11px}
+.result-count,.pagination,.loading-line{font-size:13px}
+.service-tag,.count-chip{font-size:12px}
+.field span,.detail-grid small,.message-detail small{font-size:12px}
+.field input,.field select,.field textarea{font-size:15px;min-height:46px}
+.detail-grid strong{font-size:15px}
+.message-detail p{font-size:15px;line-height:1.75}
+.modal-head h3{font-size:27px}
+.footer{font-size:11px}
+.notification-head small,.notification-summary small,.notification-list small{font-size:12px}
+.notification-summary strong,.notification-list strong{font-size:14px}
+.notification-empty,.notification-footer{font-size:13px}
+.settings-profile strong,.settings-row strong,.help-topics strong{font-size:14px}
+.settings-profile small,.settings-row small,.help-topics small,.help-contact small{font-size:12px}
+.login-card form>label,.password-label label{font-size:13px}
+.login-card form input{font-size:15px;min-height:48px}
+.login-sub{font-size:14px;line-height:1.6}
+.login-secure,.login-foot{font-size:12px}
+@media(max-width:760px){
+  body{font-size:14px}
+  .nav-item{font-size:14px}
+  .page-heading p{font-size:14px}
+  .stat-top{font-size:13px}.stat-meta{font-size:12px}
+  th{font-size:11px}td{font-size:13px}
+  .person-cell strong,.project-name strong{font-size:14px}
+  .person-cell small,.project-name small{font-size:12px}
+  .field span,.detail-grid small,.message-detail small{font-size:11px}
+  .field input,.field select,.field textarea{font-size:14px}
+}
